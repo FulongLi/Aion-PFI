@@ -24,7 +24,7 @@ These observations do **not** yet establish false-positive rate, detection accur
 1. Use [Espressif ESP-CSI](https://github.com/espressif/esp-csi) `csi_recv_router` with target `esp32s3`.
 2. Set SSID and password only in your local `idf.py menuconfig`; do not publish the resulting `sdkconfig`.
 3. Flash and check output using `idf.py -p COM3 flash monitor`; exit with Ctrl+].
-4. Install dependencies from `requirements.txt` using GUI-capable Python; run `python experiments/exp001_wifi_csi_motion/aion_csi.py --port COM3 --baud 115200`, adjusting baud if needed.
+4. Install dependencies from `requirements.txt` using GUI-capable Python. Run `python experiments/exp001_wifi_csi_motion/aion_csi.py --port COM3 --baud 921600` for the [build verified in Experiment 002](experiment-002.md).
 5. Keep transmitter and receiver fixed; perform repeated, labelled still/move/still intervals.
 
 ## Processing details

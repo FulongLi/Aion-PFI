@@ -4,21 +4,40 @@
 
 Open-source experiments in physical-field sensing for digital intelligence. Our first experiment uses ESP32-S3 Wi-Fi channel-state information (CSI) to visualise changes in the wireless environment.
 
+## V0.2 · Live field monitor
+
+The single-link engine reads real CSI, calibrates against a quiet interval, estimates channel disturbance and optionally signals an open Aion Presence companion. It runs without a camera, microphone, wearable or cloud service. The dashboard separates measured amplitudes from inferred disturbance. No identity, location or body shape is inferred.
+
+Use Python 3.11+ from the repository root. Close any serial monitor or V0.1 plot using the same port. With the tested ESP32-S3 firmware already running, run the following commands.
+
+```powershell
+python -m pip install -r requirements-v02.txt
+python -m pfi --port COM3 --baud 921600 --record --presence
+```
+
+Open the [local dashboard](http://127.0.0.1:8765/). Stay still for at least 12 seconds, then select **Start guided trial** for a fresh calibration and three movement intervals. Use Ctrl+C to stop. Both flags are optional. Omit `--record` to avoid creating a capture. Open Aion Presence before launching with `--presence` to enable the separate particle response. The dashboard works on its own.
+
+- [Experiment 002, firmware validation and results](docs/experiment-002.md)
+- [Processing, WebSocket contract and integration](docs/engine.md)
+- [Original V0.1 experiment](docs/experiment-001.md)
+
+Run the offline tests with `python -m unittest discover -s tests -v`. Inspect a local recording with `python -m pfi.report captures/<timestamp>.jsonl`.
+
 ## Experiment 001 — Wi-Fi CSI motion prototype
 
 **Observed on 16 December 2026:** ESP32-S3-WROOM-1-N16R8, CH343 USB serial (COM3), ESP-IDF v5.4.5 and Espressif `esp-csi/examples/get-started/csi_recv_router`. The initial Python dashboard received real CSI data, displayed a 64-complex-sample magnitude waterfall, RSSI (~-53 dBm in a screenshot), average packet rate (~10.5 Hz in one screenshot) and a rolling motion-variation metric. During informal testing, the metric increased when the experimenter moved and decreased during stillness. **This is preliminary, not calibrated person detection or imaging.**
 
-## Reproduce
+### Reproduce V0.1
 
 1. Flash the upstream [Espressif ESP-CSI](https://github.com/espressif/esp-csi) `csi_recv_router` example with `idf.py set-target esp32s3`, after configuring a 2.4 GHz Wi-Fi network using local `idf.py menuconfig`.
 2. Confirm `CSI_DATA,` output using `idf.py -p COM3 flash monitor`; exit monitor with `Ctrl+]` before opening the serial port from Python.
 3. Install a GUI-capable Python environment and `pip install -r requirements.txt`.
-4. Run `python experiments/exp001_wifi_csi_motion/aion_csi.py --port COM3 --baud 115200`. Adjust baud if the firmware uses a different console setting.
+4. Run `python experiments/exp001_wifi_csi_motion/aion_csi.py --port COM3 --baud 921600`. This overrides the archived script's default for the tested build.
 
 **Privacy:** Never commit `sdkconfig`, Wi-Fi passwords, MAC-address-bearing raw logs, or local CSI captures. The .gitignore excludes common sensitive paths.
 
 ## Limitations and roadmap
 
-CSI is a complex channel response rather than an image of the room. A rising variability metric can be caused by many sources; it is not proof of human presence. The next steps are labelled trials, adaptive baseline calibration, robust subcarrier selection, multi-link sensing and an Aion Presence data interface. Spatial reconstruction is a research objective, not a current capability.
+Interference, objects, link changes and movement can all affect CSI. The next steps are replicated labelled trials, cross-room evaluation and time-aligned multi-link sensing. Spatial reconstruction remains a research objective.
 
-Initial implementation reconstructed from the code shared during the development discussion; local edits on the user's Windows computer have not been directly accessed. Upstream ESP-CSI firmware is referenced, not vendored. Licence selection remains open.
+The archived Experiment 001 Python file is the original repository version. The separately developed V0.1 plot and the upstream firmware remain outside this repository. Licence selection remains open.

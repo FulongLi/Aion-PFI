@@ -13,6 +13,11 @@ sdkconfig.*
 *credentials*
 data/
 captures/
+*.jsonl
+*.ndjson
+*.bin
+hub.json
+token
 *.csv
 *.parquet
 *.pcap
