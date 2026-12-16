@@ -7,7 +7,7 @@
 `pfi.detector` keeps independent state per link. For each accepted packet it divides the magnitude vector by its RMS to attenuate common gain changes. This can also suppress real changes affecting all bins equally. The dashboard bars and waterfall retain the original selected magnitudes in device units.
 
 1. In the most recent 2.4 seconds (at most 512 packets), compute the 80th minus 20th percentile for each normalised bin. The median of these 51 spreads is **variation**. Require five packets spanning at least 0.55 seconds. Short windows report no score.
-2. Collect at least 20 valid spreads over the initial calibration period. Set the centre to the median and the scale to the larger of 0.005 and 1.4826 times the median absolute deviation. This floor prevents division by zero. Calibration assumes a quiet environment. Movement through most of calibration can mask subsequent disturbances.
+2. Collect at least 20 valid spreads over the initial calibration period. Estimate the centre by the median and dispersion by 1.4826 times the median absolute deviation. If either this dispersion or the interquartile range divided by 1.349 exceeds the larger of 0.01 and 18% of the centre, wait for quieter data. Recheck a rolling calibration period, retaining at least 20 values. These stability limits are provisional. A consistently disturbed link can still pass. Once stable, set the scale to the larger of 0.005 and the median-based dispersion.
 3. Score each subsequent spread as (variation − centre) / scale. **Score is dimensionless** and can be negative. It has no probability interpretation.
 4. Enter disturbed after a score at or above 5 for 0.25 s. Exit only after a score at or below 2 for 0.8 s. Dwell is evaluated at sample times. The thresholds are engineering defaults. Correlated packets within a burst provide limited independent evidence.
 5. Drift the centre toward in-band quiet observations with a 60 s time constant. Freeze it during disturbance and keep the scale fixed until recalibration. Missing data for 3 seconds, a sequence rollback, disconnect or manual reset invalidates calibration and aborts any trial. Silence never generates a motion-end observation.
@@ -31,7 +31,7 @@ Connect to `ws://127.0.0.1:8765/ws`. Each text frame contains a JSON object. Cli
 | config, trial | Detector parameters and optional guided prompts or results |
 | presence, accepted, recording | Companion status, cumulative acknowledged cues and local recording flag |
 
-Measurement states are calibrating, insufficient, quiet and disturbed. Status states include waiting, no_valid_csi, port_unavailable, stale and restarted. A same-origin client may send the literal text `trial` or `calibrate`. Both restart calibration for all clients. Only the first starts prompts. Commands are ignored from clients without an Origin header.
+Measurement states are calibrating, unstable, insufficient, quiet and disturbed. During unstable calibration the trial waits for a stable baseline. Status states include waiting, no_valid_csi, port_unavailable, stale and restarted. A same-origin client may send the literal text `trial` or `calibrate`. Both restart calibration for all clients. Only the first starts prompts. Commands are ignored from clients without an Origin header.
 
 ```python
 import json

@@ -33,7 +33,26 @@ class Detector:
         self.training = deque(maxlen=4096)
         self.last = self.since = self.pending = None
         self.center = self.scale = None
+        self.unstable = False
         self.active = False
+
+    def calibrate(self, now, variation):
+        self.training.append((now, variation))
+        while len(self.training) > 20 and self.training[0][0] < now - self.cfg.calibration:
+            self.training.popleft()
+        if now - self.since < self.cfg.calibration or len(self.training) < 20:
+            return None
+        values = np.array([v for _, v in self.training])
+        center = float(np.median(values))
+        sigma = float(1.4826 * np.median(np.abs(values - center)))
+        # Don't lock in an inflated threshold when the room is changing at startup.
+        # The absolute allowance also covers very low-variation links.
+        q1, q3 = np.percentile(values, [25, 75])
+        self.unstable = max(sigma, (q3-q1)/1.349) > max(.01, .18 * center)
+        if self.unstable:
+            return None
+        self.center, self.scale = center, max(.005, sigma)
+        return "calibrated"
 
     def observe(self, now, amplitude):
         if self.last is not None and now - self.last >= self.cfg.gap:
@@ -54,12 +73,7 @@ class Detector:
             lo, hi = np.percentile([v for _, v in self.window], [20, 80], axis=0)
             variation = float(np.median(hi - lo))
             if self.center is None:
-                self.training.append(variation)
-                if now - self.since >= self.cfg.calibration and len(self.training) >= 20:
-                    self.center = float(np.median(self.training))
-                    mad = np.median(np.abs(np.asarray(self.training) - self.center))
-                    self.scale = max(.005, float(1.4826 * mad))
-                    event = "calibrated"
+                event = self.calibrate(now, variation)
             else:
                 score = (variation - self.center) / self.scale
                 crossing = score <= self.cfg.leave if self.active else score >= self.cfg.enter
@@ -79,7 +93,7 @@ class Detector:
             self.pending = None
 
         if self.center is None:
-            state = "calibrating"
+            state = "unstable" if self.unstable else "calibrating"
         elif variation is None:
             state = "insufficient"
         else:

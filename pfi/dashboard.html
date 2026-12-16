@@ -71,7 +71,7 @@ footer{padding:15px 0}
 <script>
 const $=id=>document.getElementById(id), set=(id,v)=>$(id).textContent=v
 const fmt=(x,n=3)=>x==null?'—':x.toFixed(n)
-const labels={waiting:'Waiting for CSI',calibrating:'Calibrating',insufficient:'Sparse signal',quiet:'Quiet',disturbed:'Disturbance',
+const labels={waiting:'Waiting for CSI',calibrating:'Calibrating',unstable:'Waiting for quiet',insufficient:'Sparse signal',quiet:'Quiet',disturbed:'Disturbance',
   stale:'Signal lost',restarted:'Restarting',port_unavailable:'Port unavailable',no_valid_csi:'No valid CSI',offline:'Disconnected'}
 let ws, data={}, rows=[], pending=false, intensity=0, last=0
 function connect(){
@@ -133,7 +133,7 @@ function update(d){
   $('start').disabled=!live||!!(t&&t.phase!=='complete')
   set('reset',t&&t.phase!=='complete'?'End trial':'Recalibrate')
   set('state',labels[d.state]||'Connecting')
-  set('hint',d.state==='calibrating'?'Stay still · '+Math.floor(100*d.progress)+'%':moving?'Possible movement':live?'Monitoring channel changes':'Check serial connection')
+  set('hint',d.state==='unstable'?'Baseline changing · keep still':d.state==='calibrating'?'Stay still · '+Math.floor(100*d.progress)+'%':moving?'Possible movement':live?'Monitoring channel changes':'Check serial connection')
   $('progress').style.width=(d.progress||0)*100+'%'
   set('score','Score  '+fmt(d.score,1))
   set('link',live?'● Receiving':'○ Waiting')

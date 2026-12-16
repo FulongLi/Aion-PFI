@@ -35,6 +35,55 @@ A separate eight-second check yielded 82 records. Many successive device timesta
 5. Review **disturbed packets / scored packets** for each interval and the median scores in `python -m pfi.report captures/<timestamp>.jsonl`. Check onset and return times in the private capture. Treat empty intervals as missing. Confirm the participant followed the prompts before assigning labels. These packet fractions are correlated observations and cannot establish accuracy.
 6. Repeat in a new session and run a still-only control of equal duration. Hold thresholds fixed for comparison. For a repeatable demonstration, document a new visible response in each movement interval and recovery in each following still interval. Report extra triggers, misses and latency.
 
+## Live runs and revisions
+
+All counts below came from the physical COM3 link. No test fixtures entered the acquisition path. Acknowledgments refer to the installed 0.29.0 companion with a connected viewer. The participant reported moving and seeing the sphere respond during informal testing. No claim is made about the cause or visibility of each individual event.
+
+| Run | Accepted | Rejected | Missing sequence IDs | Starts / ends | Presence acknowledgments |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A · initial reader, 420 s | 4,435 | 8 | 28 | 6 / 6 | 6 |
+| B · buffered reader, 135 s | 1,429 | 0 | 0 | 0 / 0 | 0 |
+| C · stability check, 160 s | 1,699 | 0 | 0 | 5 / 5 | 5 |
+| D · repeat, 120 s | 1,273 | 0 | 0 | 6 / 5 | 6 |
+
+Run A averaged 10.58 Hz over the first-to-last accepted packet interval. Six rising edges and six recoveries were recorded during unlabelled activity. The first baseline was 0.1063 with a scale of 0.0077. The dashboard showed real traces and a connected companion. An attempted guided trial in A was cancelled immediately by a stale timer. That led to a reset of the timeout clock at trial start and a regression test.
+
+Run B used bulk serial reads with partial-line buffering. Its loss counters were lower, but the runs were different durations and the cause of the earlier gaps is unknown. The seven prompts completed. All scored packets were classified quiet, including 68, 67 and 68 packets under the three move prompts. The trial calibration centre was 0.1600 and scale 0.0451, giving an initial entry threshold of about 0.3855. The first still prompt then showed much lower variation. This suggested a changing calibration environment. The revised detector waits for a stable spread before accepting a baseline. The stability limit was chosen after reviewing these data and needs independent evaluation.
+
+### Run C · revised calibration
+
+This guided sequence began with a baseline of 0.09864 and a scale of 0.00574. Each row below excludes the first two seconds after a prompt. Variation is dimensionless. The final column counts packets in the inferred disturbed state over packets with a score.
+
+| Interval | Prompt | Median variation | Median score | Disturbed / scored |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | Still | 0.0945 | −0.71 | 0 / 68 |
+| 2 | Move | 0.1556 | 9.98 | 56 / 69 |
+| 3 | Still | 0.1923 | 16.37 | 68 / 68 |
+| 4 | Move | 0.1748 | 13.33 | 67 / 67 |
+| 5 | Still | 0.0835 | −2.58 | 25 / 58 |
+| 6 | Move | 0.1554 | 9.94 | 57 / 68 |
+| 7 | Still | 0.0820 | −2.84 | 24 / 59 |
+
+The live classifier was disturbed on 180/204 scored packets during move prompts (88.2%) and 117/253 during still prompts (46.2%). Only intervals 2 and 6 produced new rising edges. The first event continued through intervals 3 and 4 and ended in interval 5. The second ended in interval 7. The companion acknowledged both onsets. Additional activity after the trial is excluded from the interval table. The target of three distinct responses separated by recovery was **not met**.
+
+The participant reported movement during some still prompts. The timing of these deviations was not logged. The prompt schedule alone does not verify physical behaviour. These fractions cannot be converted into sensitivity, specificity or false-positive rates. The session table includes all 160 seconds, including three additional events outside the prompted intervals.
+
+### Run D · repeat with unchanged thresholds
+
+The participant confirmed following all seven prompts and seeing three separate responses from the sphere. The sensor recorded a new onset during each move prompt, followed by a return to quiet during each subsequent still prompt. The companion acknowledged all three commands. This meets the visual demonstration criterion for this run on this link.
+
+Run D averaged 10.64 Hz. The full session also included three additional onsets outside the seven prompts, one before recalibration and two after the trial. The session-level counts therefore differ from the controlled sequence. No physical labels were assigned to these extra events.
+
+The trial used a fresh baseline of 0.09552 and a scale of 0.00538 with the same 5/2 hysteresis and 0.25/0.8 s dwell as C. The initial still interval had 0/59 scored packets disturbed. The remaining six intervals are paired below. Times are approximate offsets from scheduled prompt boundaries using host receipt timestamps. They include burst timing, human reaction time and detector history. They do not measure the delay from actual physical movement or the delay to a rendered frame.
+
+| Cycle | Move, disturbed / scored | Onset after move cue | Still, disturbed / scored | Quiet after stop cue |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 68 / 68 | 2.33 s | 31 / 63 | 5.19 s |
+| 2 | 68 / 68 | 2.50 s | 12 / 57 | 3.93 s |
+| 3 | 67 / 67 | 2.46 s | 14 / 60 | 4.08 s |
+
+The first two seconds of each prompt were excluded from packet fractions, as in C. The detector was still active for part of every recovery, leaving 57/239 scored packets disturbed across still intervals and 203/203 across move intervals. The three distinct cycles provide more useful evidence than treating these correlated packets as independent trials. The repeat also verified a concurrent native WebSocket subscriber receiving 20 distinct CSI sequence numbers.
+
 ## Interpretation
 
 The dashboard particle graphic encodes the detector state. The separate Presence sphere can briefly gather on a rising edge. Neither graphic depicts a measured object. A single wireless link cannot attribute a disturbance to a particular person or distinguish all environmental causes. No human localisation, silhouette, calibrated sensitivity or false-positive rate has been demonstrated.

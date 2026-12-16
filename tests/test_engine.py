@@ -106,6 +106,19 @@ class SignalTests(unittest.TestCase):
         self.assertEqual(self.d.observe(9, self.fixed)["state"], "calibrating")
         self.assertIsNone(self.d.center)
 
+    def test_unstable_calibration_waits_for_quiet(self):
+        self.d.reset()
+        self.d.since = 0
+        for i in range(40):
+            self.assertIsNone(self.d.calibrate(i/10, .09 if i % 2 else .21))
+        self.assertTrue(self.d.unstable)
+        self.assertIsNone(self.d.center)
+        for i in range(40, 80):
+            if self.d.calibrate(i/10, .10):
+                break
+        self.assertFalse(self.d.unstable)
+        self.assertAlmostEqual(self.d.center, .10)
+
     def test_invalid_options(self):
         for options in (dict(enter=2), dict(attack=-1), dict(leave=float("nan"))):
             with self.assertRaises(ValueError):
