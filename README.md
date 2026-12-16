@@ -4,6 +4,10 @@
 
 Open-source experiments in physical-field sensing for digital intelligence. Our first experiment uses ESP32-S3 Wi-Fi channel-state information (CSI) to visualise changes in the wireless environment.
 
+## V0.3.3 · Multi-node timing and two-zone experiment
+
+Use `python -m pfi.spatial --nodes <private-root>` with four paired receivers. See the [timing model, local recording and guided experiment](docs/spatial-033.md). The screen displays experimental prompts. The offline analysis compares link responses across visits.
+
 ## V0.3.2 · Local four-node monitor
 
 Use `python -m pfi.network --nodes <private-root>` with up to four separately paired wireless nodes. See the [network setup and measurements](docs/network-032.md). Each link is processed independently.

@@ -89,6 +89,7 @@ class Receiver:
         self.boot = self.sequence = None
         self.polls = self.replies = self.reboots = 0
         self.latencies = deque(maxlen=2048)
+        self.rx_origin = None
 
     def pair(self, port):
         with open_port(port, 921600) as device:
@@ -112,7 +113,7 @@ class Receiver:
             raise ValueError("No paired node. Connect USB and use --pair once.")
         self.target = (local_address(self.address_file.read_text(encoding="ascii").strip()), PORT)
 
-    def deliver(self, engine, q, data, elapsed, now, compare=None):
+    def deliver(self, engine, q, data, elapsed, now, compare=None, received=None):
         packet, stamp, boot, crc = decode(self.cipher, q, data)
         if self.boot != boot:
             if self.boot is not None:
@@ -127,8 +128,11 @@ class Receiver:
         self.latencies.append(rtt)
         if compare:
             compare.add("udp", packet.sequence, crc)
+        timing = {}
+        if self.rx_origin is not None and received is not None:
+            timing["host_rx_us"] = round((received - self.rx_origin) * 1e6)
         engine.accept(packet, now, device_us=stamp, rtt_ms=rtt, polls=self.polls,
-                      reboots=self.reboots)
+                      reboots=self.reboots, **timing)
 
     async def run(self, engine, compare_port=None):
         loop = asyncio.get_running_loop()
@@ -150,12 +154,13 @@ class Receiver:
                         async with asyncio.timeout(.2):
                             while True:
                                 data = await loop.sock_recv(sock, 512)
+                                received = time.perf_counter()
                                 # Discard late replies without consuming the current poll.
                                 if data[4:16] != q[4:16]:
                                     engine.rejected += 1
                                     continue
-                                self.deliver(engine, q, data, time.perf_counter()-sent,
-                                             time.monotonic(), compare)
+                                self.deliver(engine, q, data, received-sent,
+                                             time.monotonic(), compare, received)
                                 break
                     except ValueError:
                         engine.rejected += 1

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aion · 双区实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08101a;color:#edf4ff;font:16px/1.45 system-ui,"Microsoft YaHei",sans-serif;--cue:#72edd3}
+main{max-width:1050px;margin:auto;padding:4vh 5vw;text-align:center}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;color:#a4b9cf;font:600 13px/1.4 system-ui;letter-spacing:.08em}
+header b{color:#ecf3ff}#track{display:flex;gap:5px;margin:4vh 0}i{height:5px;background:#293849;flex:1}i.past{background:#5a8197}i.current{background:var(--cue)}
+#stage{font-size:clamp(16px,3.6vmin,36px);font-weight:600;letter-spacing:.08em}
+h1{font-size:clamp(32px,10vmin,100px);line-height:1.2;margin:3vh 0;color:var(--cue)}
+#clock{font:700 clamp(70px,23vmin,260px)/1 system-ui;font-variant-numeric:tabular-nums}
+#tip{font-size:clamp(17px,3.5vmin,32px);max-width:30em;margin:3vh auto;color:#c3d3e5}
+button{font:700 22px system-ui;color:#042126;background:var(--cue);padding:.8em 2em;border-radius:12px;border:none;cursor:pointer;margin:2vh 0}
+button:disabled{opacity:.4}footer{margin-top:5vh;padding-top:2vh;border-top:1px solid #293849}#health{color:#72edd3}#counts{font-variant-numeric:tabular-nums}
+</style>
+<main>
+<header><b>AION　/　PFI　 0.3.3</b><span id="health">正在连接</span></header>
+<div id="track"></div>
+<div id="stage">四节点无线感知</div>
+<h1 id="prompt">A / B 双区实验</h1>
+<div id="clock"></div>
+<div id="tip">选好 A、B 两处，面向屏幕。按提示换位、静止或原地踏步摆臂。每次动作的幅度和节奏尽量一致。</div>
+<button id="start" disabled>开始实验 · 3 分 08 秒</button>
+<footer><span>提示位置由实验预设</span><span id="counts"></span></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id), button=el("start");
+const cues={
+ go:["前往 ","到达后站定，等待下一条提示。已在该区请留在原地。","#ffc46c"],
+ still:["保持静止","请站在原地，双臂放松，等待倒计时结束。","#87bcff"],
+ move:["原地踏步","同时自然摆臂，保持相同节奏和幅度。","#72edd3"]
+};
+let done=false;
+function connect(){
+ const ws=new WebSocket("ws://"+location.host+"/ws");
+ button.onclick=()=>{button.disabled=true;ws.send("start")};
+ ws.onmessage=e=>{
+  const {cue:c,online,ready,counts}=JSON.parse(e.data);
+  el("health").textContent=online+" / 4 在线";
+  el("counts").textContent=counts.map((n,i)=>"N"+(i+1)+"  "+n).join("　");
+  button.disabled=!ready;button.hidden=c.phase!=="wait";
+  el("track").innerHTML=Array.from({length:8},(_,i)=>'<i class="'+(i+1<c.visit||c.phase==="done"?"past":i+1===c.visit?"current":"")+'"></i>').join("");
+  if(c.phase==="wait"){el("prompt").textContent="A / B 双区实验";return}
+  if(c.phase==="done"){
+   done=true;el("stage").textContent="8 / 8";el("prompt").textContent="实验结束";
+   el("clock").textContent="";el("tip").textContent="可以休息了。请记下漏做、做反或受干扰的时段。";return;
+  }
+  const [title,tip,color]=cues[c.phase];
+  document.body.style.setProperty("--cue",color);
+  el("stage").textContent="第 "+c.visit+" / 8 段　 ·　"+c.zone+" 区";
+  el("prompt").textContent=title+(c.phase==="go"?c.zone+" 区":"");
+  el("clock").textContent=c.remaining;
+  el("tip").textContent=tip;
+ };
+ ws.onclose=()=>{
+  el("health").textContent=done?"采集已结束":"正在重连";button.disabled=true;
+  if(!done){el("clock").textContent="";el("prompt").textContent="连接中断";setTimeout(connect,1000)}
+ };
+}
+connect();
+</script>
+</html>
