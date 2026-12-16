@@ -138,7 +138,7 @@ function update(d){
   set('score','Score  '+fmt(d.score,1))
   set('link',live?'● Receiving':'○ Waiting')
   $('link').className=live?'mint':'warm'
-  set('node','ESP32-S3  /  Wi-Fi CSI  /  '+(d.node||'—'))
+  set('node','ESP32-S3  /  Wi-Fi CSI  /  '+(d.node||'—')+(d.transport==='udp'?'  /  UDP · 0.3.1':''))
   set('var',fmt(d.variation));set('base',fmt(d.baseline))
   set('rate',fmt(d.hz,1)+' Hz');set('rssi',(d.rssi??'—')+' dBm')
   set('stats',(d.packets||0)+' received  ·  '+(d.rejected||0)+' rejected  ·  '+(d.missing||0)+' missing')

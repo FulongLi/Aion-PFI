@@ -13,6 +13,12 @@ sdkconfig.*
 *credentials*
 data/
 captures/
+private/
+*.key
+*.elf
+*.map
+local.h
+node.addr
 *.jsonl
 *.ndjson
 *.bin

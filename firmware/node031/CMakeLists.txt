@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+if(NOT DEFINED ENV{PFI_GAIN_COMPONENT})
+    message(FATAL_ERROR "Set PFI_GAIN_COMPONENT to the local ESP-CSI gain component directory")
+endif()
+set(EXTRA_COMPONENT_DIRS "$ENV{PFI_GAIN_COMPONENT}")
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(aion_node031)

@@ -99,6 +99,10 @@ class Engine:
             return
         if packet is None:
             return
+        self.accept(packet, now)
+
+    def accept(self, packet, now, **metadata):
+        """Process a validated sample from either transport."""
         if self.sequence is not None:
             if packet.sequence <= self.sequence:
                 self.status("restarted")
@@ -118,7 +122,7 @@ class Engine:
         self.publish(type="measurement", sequence=packet.sequence, rssi=packet.rssi,
                      first_invalid=packet.first_invalid, hz=hz, bins=BINS,
                      amplitude=packet.amplitude, trial=trial, config=asdict(self.detector.cfg),
-                     **reading)
+                     **reading, **metadata)
 
     async def acquire(self, port, baud):
         while True:

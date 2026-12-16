@@ -4,6 +4,10 @@
 
 Open-source experiments in physical-field sensing for digital intelligence. Our first experiment uses ESP32-S3 Wi-Fi channel-state information (CSI) to visualise changes in the wireless environment.
 
+## V0.3.1 · Wireless node experiment
+
+One ESP32-S3 can run on external USB power and return CSI over encrypted Wi-Fi UDP. See [firmware, pairing and hardware results](docs/node-031.md). Use `requirements-v031.txt` for the wireless receiver. The default serial workflow remains available for V0.2 boards.
+
 ## V0.2 · Live field monitor
 
 The single-link engine reads real CSI, calibrates against a quiet interval, estimates channel disturbance and optionally signals an open Aion Presence companion. It runs without a camera, microphone, wearable or cloud service. The dashboard separates measured amplitudes from inferred disturbance. No identity, location or body shape is inferred.
