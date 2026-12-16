@@ -32,14 +32,17 @@ CUES = schedule()
 DURATION = CUES[-1]["end"]
 
 
-def cue_at(elapsed):
-    for cue in CUES:
+def cue_at(elapsed, cues=CUES):
+    for cue in cues:
         if cue["start"] <= elapsed < cue["end"]:
             return dict(**cue, remaining=math.ceil(cue["end"] - elapsed))
     return dict(phase="done")
 
 
 class Session:
+    cues = CUES
+    version = "0.3.3"
+
     def __init__(self, network, folder):
         self.network, self.folder = network, folder
         self.origin = time.perf_counter()
@@ -52,20 +55,22 @@ class Session:
         return all(e.recent and time.monotonic() - e.recent[-1] < .5 and e.count >= 30
                    for e in self.network.engines.values()) and len(self.network.engines) == 4
 
+    def save_plan(self, start_us):
+        meta = dict(version=self.version, start_us=start_us, cues=self.cues, labels="prompts only")
+        (self.folder / "protocol.json").write_text(json.dumps(meta, indent=2), encoding="utf8")
+
     def begin(self):
         if self.start is None and self.ready():
             self.start = time.perf_counter()
-            meta = dict(version="0.3.3", start_us=round((self.start-self.origin)*1e6),
-                        cues=CUES, labels="prompts only")
-            (self.folder / "protocol.json").write_text(json.dumps(meta, indent=2), encoding="utf8")
+            self.save_plan(round((self.start-self.origin)*1e6))
             self.started.set()
 
     async def stream(self, ws):
         async def push():
             while True:
                 snap = self.network.snapshot()
-                cue = cue_at(time.perf_counter()-self.start) if self.started.is_set() else dict(phase="wait")
-                await ws.send(json.dumps(dict(cue=cue, ready=self.ready(), online=snap["online"],
+                cue = cue_at(time.perf_counter()-self.start, self.cues) if self.started.is_set() else dict(phase="wait")
+                await ws.send(json.dumps(dict(cue=cue, version=self.version, ready=self.ready(), online=snap["online"],
                                               counts=[n["packets"] for n in snap["nodes"]])))
                 await asyncio.sleep(.1)
 
@@ -81,8 +86,8 @@ class Session:
             await asyncio.gather(sender, return_exceptions=True)
 
 
-async def run(root, port, seconds):
-    folder = Path("captures") / datetime.now(timezone.utc).strftime("spatial-%Y%m%dT%H%M%S.%fZ")
+async def run(root, port, seconds, *, factory=Session, prefix="spatial"):
+    folder = Path("captures") / datetime.now(timezone.utc).strftime(prefix+"-%Y%m%dT%H%M%S.%fZ")
     folder.mkdir(parents=True)
     print("Recording", folder, flush=True)
     with ExitStack() as stack:
@@ -90,7 +95,7 @@ async def run(root, port, seconds):
         network = Network(root, 15, Config(), files)
         if len(network.radios) != 4:
             raise ValueError("Pair all four nodes for this experiment")
-        session = Session(network, folder)
+        session = factory(network, folder)
         async with service(session, port, dashboard="spatial.html"):
             print(f"http://127.0.0.1:{port}/", flush=True)
             if seconds:
@@ -110,8 +115,7 @@ async def run(root, port, seconds):
                     polling.cancel()
                     await asyncio.gather(polling, return_exceptions=True)
                 (folder / "finished.json").write_text(json.dumps(dict(duration=DURATION)))
-    from .spatial_report import report
-    print(json.dumps(report(folder), indent=2))
+    return folder
 
 
 def main():
@@ -123,7 +127,10 @@ def main():
     if not 1 <= args.http <= 65535 or (args.timing_only is not None and args.timing_only < 5):
         parser.error("Check port and duration (at least 5 seconds)")
     try:
-        asyncio.run(run(args.nodes, args.http, args.timing_only))
+        folder = asyncio.run(run(args.nodes, args.http, args.timing_only))
+        if folder:
+            from .spatial_report import report
+            print(json.dumps(report(folder), indent=2))
     except KeyboardInterrupt:
         pass
     except (OSError, ValueError) as exc:

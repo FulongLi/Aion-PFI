@@ -16,7 +16,7 @@ button{font:700 22px system-ui;color:#042126;background:var(--cue);padding:.8em 
 button:disabled{opacity:.4}footer{margin-top:5vh;padding-top:2vh;border-top:1px solid #293849}#health{color:#72edd3}#counts{font-variant-numeric:tabular-nums}
 </style>
 <main>
-<header><b>AION　/　PFI　 0.3.3</b><span id="health">正在连接</span></header>
+<header><b id="brand">AION　/　PFI</b><span id="health">正在连接</span></header>
 <div id="track"></div>
 <div id="stage">四节点无线感知</div>
 <h1 id="prompt">A / B 双区实验</h1>
@@ -37,12 +37,21 @@ function connect(){
  const ws=new WebSocket("ws://"+location.host+"/ws");
  button.onclick=()=>{button.disabled=true;ws.send("start")};
  ws.onmessage=e=>{
-  const {cue:c,online,ready,counts}=JSON.parse(e.data);
+  const {cue:c,online,ready,counts,version}=JSON.parse(e.data);
+  const blind=version==="0.3.4";
+  el("brand").textContent="AION　/　PFI　"+version;
   el("health").textContent=online+" / 4 在线";
   el("counts").textContent=counts.map((n,i)=>"N"+(i+1)+"  "+n).join("　");
   button.disabled=!ready;button.hidden=c.phase!=="wait";
   el("track").innerHTML=Array.from({length:8},(_,i)=>'<i class="'+(i+1<c.visit||c.phase==="done"?"past":i+1===c.visit?"current":"")+'"></i>').join("");
-  if(c.phase==="wait"){el("prompt").textContent="A / B 双区实验";return}
+  if(c.phase==="wait"){
+   el("prompt").textContent=blind?"A / B 独立盲测":"A / B 双区实验";
+   if(blind){
+    el("stage").textContent="模型已固定　·　8 段随机提示";
+    el("tip").textContent="沿用上次的两个位置。到位后静止，再按提示原地踏步摆臂。请记住受干扰的段号。";
+   }
+   return
+  }
   if(c.phase==="done"){
    done=true;el("stage").textContent="8 / 8";el("prompt").textContent="实验结束";
    el("clock").textContent="";el("tip").textContent="可以休息了。请记下漏做、做反或受干扰的时段。";return;

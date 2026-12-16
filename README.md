@@ -4,6 +4,10 @@
 
 Open-source experiments in physical-field sensing for digital intelligence. Our first experiment uses ESP32-S3 Wi-Fi channel-state information (CSI) to visualise changes in the wireless environment.
 
+## V0.3.4 · Independent A/B follow-up
+
+Use a completed pilot to freeze the classifier before collecting a separate randomized session. See the [blind prediction protocol](docs/blind-034.md) for collection, prediction and scoring.
+
 ## V0.3.3 · Multi-node timing and two-zone experiment
 
 Use `python -m pfi.spatial --nodes <private-root>` with four paired receivers. See the [timing model, local recording and guided experiment](docs/spatial-033.md). The screen displays experimental prompts. The offline analysis compares link responses across visits.
