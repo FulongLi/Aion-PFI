@@ -1,0 +1,29 @@
+# Local ESP-IDF network configuration may contain SSID/password
+sdkconfig
+sdkconfig.*
+**/sdkconfig
+**/sdkconfig.*
+**/build/
+**/managed_components/
+# Local secrets and user-specific captures
+.env
+.env.*
+!.env.example
+*secret*
+*credentials*
+data/
+captures/
+*.csv
+*.parquet
+*.pcap
+*.pcapng
+*.log
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.DS_Store
+Thumbs.db
