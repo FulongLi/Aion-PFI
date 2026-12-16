@@ -4,6 +4,10 @@
 
 Open-source experiments in physical-field sensing for digital intelligence. Our first experiment uses ESP32-S3 Wi-Fi channel-state information (CSI) to visualise changes in the wireless environment.
 
+## V0.3.5 · Two-node Wi-Fi FTM bench experiment
+
+See [firmware roles, recovery and ranging observations](docs/ftm-035.md). This mode temporarily replaces the CSI application on two ESP32-S3 boards. The measured SDK distance estimates are uncalibrated.
+
 ## V0.3.4 · Independent A/B follow-up
 
 Use a completed pilot to freeze the classifier before collecting a separate randomized session. See the [blind prediction protocol](docs/blind-034.md) for collection, prediction and scoring.

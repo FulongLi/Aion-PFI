@@ -3,6 +3,7 @@ sdkconfig
 sdkconfig.*
 **/sdkconfig
 **/sdkconfig.*
+!firmware/ftm035/sdkconfig.defaults
 **/build/
 **/managed_components/
 # Local secrets and user-specific captures
