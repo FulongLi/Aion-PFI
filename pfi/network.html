@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aion · 四节点监测</title>
+<style>
+:root{color-scheme:dark;--mint:#78efd2;--dim:#9aafc4;--line:#273748;--gold:#ffbb77}
+*{box-sizing:border-box}
+body{background:#080f17;color:#eff7ff;font:14px/1.55 "Segoe UI","Microsoft Yahei",sans-serif;margin:0}
+main{max-width:1300px;padding:22px 4vw;margin:auto}
+header,.row,.title,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:18px}
+b{letter-spacing:.24em;font-size:20px;font-weight:500}
+small,footer,.id{font:13px/1.55 Consolas,monospace;color:var(--dim)}
+svg{width:32px;vertical-align:middle;margin-right:13px;color:var(--mint)}
+h1{font-weight:500;font-size:clamp(22px,3vw,33px);margin:0}
+.title{margin:20px 0}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+article{border:1px solid var(--line);border-radius:14px;background:#101a25;padding:18px 22px;--tone:var(--mint)}
+article[data-state="disturbed"]{--tone:var(--gold);border-color:#85623b}
+article.off{--tone:var(--dim);background:#0d151e}
+.id{font-size:17px;color:#dfecfc;letter-spacing:.06em}
+.state{color:var(--tone)}
+.state:before{content:"●";margin-right:7px}
+canvas{width:100%;height:100px;display:block;margin:10px 0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
+.metrics strong{display:block;font:20px/1.55 Consolas,monospace;color:var(--tone)}
+.count{color:var(--mint);font:24px Consolas,monospace}
+footer{margin:18px 0}
+#link{color:var(--mint)}
+@media(max-width:780px){#grid{grid-template-columns:1fr}article{padding:15px}main{padding:15px}}
+@media(max-width:420px){.metrics{grid-template-columns:1fr 1fr}}
+</style>
+<main>
+<header><b><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="20" cy="20" r="17"/><ellipse cx="20" cy="20" rx="8" ry="17" transform="rotate(36 20 20)"/><ellipse cx="20" cy="20" rx="8" ry="17" transform="rotate(-36 20 20)"/></svg>AION</b><small>PFI &nbsp; / &nbsp; 0.3.2 &nbsp; · &nbsp; <span id="link">连接中</span></small></header>
+<div class="title"><h1>无线感知网络</h1><div><span class="count" id="count">— / 4</span> 在线 &nbsp; <small id="rec"></small></div></div>
+<div id="grid"></div>
+<footer><span>曲线为最近 30 秒的信道扰动分数 · 虚线为触发阈值</span><span id="rate"></span></footer>
+<small>每块板独立校准。扰动可能来自人体、物体或无线环境变化。各图按接收时间显示，不代表空间位置。</small>
+</main>
+<template id="card">
+<article>
+<div class="row"><span class="id"></span><span class="state"></span></div>
+<div class="metrics">
+<small>接收 Hz<strong></strong></small><small>RSSI dBm<strong></strong></small>
+<small>往返 ms<strong></strong></small><small>扰动分数<strong></strong></small>
+</div>
+<canvas aria-label="最近 30 秒扰动分数"></canvas>
+<div class="row"><small class="total"></small><small class="loss"></small></div>
+</article>
+</template>
+<script>
+const $=id=>document.getElementById(id)
+const states={offline:'离线',unpaired:'未配对',quiet:'平稳',disturbed:'扰动',calibrating:'校准中',unstable:'等待环境稳定',insufficient:'样本不足',retrying:'重连中'}
+const cards=Array.from({length:4},(_,i)=>{
+ const card=$('card').content.firstElementChild.cloneNode(true)
+ card.querySelector('.id').textContent='NODE 0'+(i+1)
+ $('grid').append(card)
+ return {card,points:[]}
+})
+function plot(canvas,points,now,online){
+ const g=canvas.getContext('2d'), w=canvas.clientWidth, h=canvas.clientHeight
+ const k=Math.min(devicePixelRatio,2)
+ canvas.width=Math.round(w*k); canvas.height=Math.round(h*k)
+ g.scale(k,k)
+ const top=Math.max(8,...points.map(p=>p[1]??0))*1.1
+ const y=v=>h-5-(h-10)*(v+3)/(top+3)
+ for(const line of [0,5]){
+   g.strokeStyle=line?'#9f7853':'#2d4054';g.setLineDash(line?[4,5]:[])
+   g.beginPath();g.moveTo(0,y(line));g.lineTo(w,y(line));g.stroke()
+ }
+ g.setLineDash([]);g.lineWidth=1.7;g.strokeStyle=online?'#77dbc6':'#52667a';g.beginPath()
+ let fresh=true
+ for(const [t,v] of points){
+   if(v==null){fresh=true;continue}
+   const x=w*(1-(now-t)/30000)
+   if(fresh)g.moveTo(x,y(v));else g.lineTo(x,y(v))
+   fresh=false
+ }
+ g.stroke()
+}
+function show(i,row){
+ const {card,points}=cards[i], now=performance.now(), live=!!row.online
+ card.classList.toggle('off',!live);card.dataset.state=row.state
+ card.querySelector('.state').textContent=(states[row.state]||'等待连接')+(row.state==='calibrating'?' '+Math.floor(row.progress*100)+'%':'')
+ const values=[row.hz?.toFixed(1),row.rssi,row.rtt_ms?.toFixed(1),row.score?.toFixed(1)]
+ card.querySelectorAll('strong').forEach((el,j)=>el.textContent=values[j]??'—')
+ card.querySelector('.total').textContent=row.packets==null?'暂无数据':row.packets+' 帧 · 重启 '+row.reboots
+ card.querySelector('.loss').textContent=row.missing==null?'':'缺号 '+row.missing+' · 拒收 '+row.rejected
+ points.push([now,row.score])
+ while(points.length&&now-points[0][0]>30000)points.shift()
+ plot(card.querySelector('canvas'),points,now,live)
+}
+function connect(){
+ const ws=new WebSocket('ws://'+location.host+'/ws')
+ ws.onmessage=e=>{
+   const data=JSON.parse(e.data)
+   $('link').textContent='UDP · 已配对 '+data.paired
+   $('count').textContent=data.online+' / 4'
+   $('rec').textContent=data.recording?'● 正在本机记录':'未记录'
+   $('rate').textContent='每节点目标 '+data.poll_hz+' Hz'
+   data.nodes.forEach((row,i)=>show(i,row))
+ }
+ ws.onclose=()=>{
+   $('link').textContent='接收程序已断开';$('count').textContent='— / 4';$('rec').textContent='';$('rate').textContent=''
+   cards.forEach(({points},i)=>{points.length=0;show(i,{})})
+   setTimeout(connect,1500)
+ }
+}
+connect()
+</script>
+</html>

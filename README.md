@@ -4,6 +4,10 @@
 
 Open-source experiments in physical-field sensing for digital intelligence. Our first experiment uses ESP32-S3 Wi-Fi channel-state information (CSI) to visualise changes in the wireless environment.
 
+## V0.3.2 · Local four-node monitor
+
+Use `python -m pfi.network --nodes <private-root>` with up to four separately paired wireless nodes. See the [network setup and measurements](docs/network-032.md). Each link is processed independently.
+
 ## V0.3.1 · Wireless node experiment
 
 One ESP32-S3 can run on external USB power and return CSI over encrypted Wi-Fi UDP. See [firmware, pairing and hardware results](docs/node-031.md). Use `requirements-v031.txt` for the wireless receiver. The default serial workflow remains available for V0.2 boards.

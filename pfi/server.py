@@ -180,10 +180,10 @@ class Engine:
             await asyncio.gather(sender, return_exceptions=True)
 
 
-def service(engine, port):
+def service(engine, port, *, dashboard="dashboard.html"):
     host = "127.0.0.1"
     address = f"{host}:{port}"
-    page = Path(__file__).with_name("dashboard.html").read_text(encoding="utf8")
+    page = Path(__file__).with_name(dashboard).read_text(encoding="utf8")
 
     def route(connection, request):
         if request.headers.get_all("Host") != [address]:
