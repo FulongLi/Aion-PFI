@@ -17,12 +17,14 @@ NAMES = tuple(f"node-{n:02d}" for n in range(1, 5))
 
 
 class Network:
-    def __init__(self, root, hz, config, files=None):
+    def __init__(self, root, hz, config, files=None, *, selected=NAMES):
         self.engines = {}
         self.radios = {}
         self.errors = set()
         keys, addresses = set(), set()
         for name in NAMES:
+            if name not in selected:
+                continue
             home = root / name
             if not (home / "node.addr").exists():
                 continue

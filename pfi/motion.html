@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aion · 动态感知</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#030912;color:#eaf4ff;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:18px 4vw}header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding-bottom:12px;border-bottom:1px solid #1b3041;letter-spacing:.1em}
+small,footer,#bridge{color:#97adc3;font-size:13px}
+#stage{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;gap:3vw}
+#orb{display:block;width:100%;height:clamp(300px,57vh,620px)}
+#state{font-size:clamp(26px,4vw,48px);line-height:1.25;letter-spacing:.07em;margin:8px 0}
+#caption{min-height:45px;color:#aec3dc;margin-bottom:12px}
+strong{font-size:23px;font-weight:500}.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 20px}
+.stats>div{border-left:2px solid #284358;padding-left:12px}#links>div{margin:10px 0}
+.track{height:5px;border-radius:8px;background:#172b3a;overflow:hidden;margin-top:7px}
+.track i{height:100%;display:block;transition:width .14s}
+#chart{display:block;width:100%;height:clamp(76px,14vh,158px);margin:9px 0}
+footer{border-top:1px solid #1b3041;margin-top:12px;padding-top:12px}
+button{background:#0a1b29;color:#bdd5e7;border:1px solid #2e4356;padding:6px 12px;border-radius:8px;cursor:pointer}
+@media(max-width:650px){main{padding:12px 5vw}#stage{grid-template-columns:1fr;gap:0}#orb{height:33vh;min-height:200px}#caption{min-height:0}.stats{margin:8px 0}header{font-size:13px}}
+</style>
+<main>
+<header><b>AION　 /　 动态感知</b><small id="health">等待实时 CSI</small><span id="bridge"></span></header>
+<div id="stage"><canvas id="orb" aria-label="按子载波变化驱动的粒子球"></canvas>
+<section><small>无线信道　 /　 实时推断</small>
+<h1 id="state">连接中</h1><div id="caption">等待有效测量</div>
+<div class="stats"><div><small>扰动次数</small><br><strong id="count">—</strong></div>
+<div><small id="durationLabel">上次持续</small><br><strong id="duration">—</strong></div></div>
+<div id="links"></div>
+</section></div>
+<div class="row"><b>链路变化　<small>近 30 秒 · 相对静态基线</small></b><button id="hold">冻结曲线</button></div>
+<canvas id="chart" aria-label="近三十秒标准化信道变化，断线留空"></canvas>
+<footer><span>粒子形变表示 51 个子载波的变化，不能表示物体外形或方向。</span><span id="stamp"></span></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const palette=["#5be8e2","#ffb570","#ad9bff","#a8e488"];
+const statusNames={offline:"无信号",calibrating:"校准中",unstable:"等待稳定",quiet:"平稳",disturbed:"扰动",insufficient:"采样中"};
+const info={quiet:["信道平稳","当前没有链路超过扰动判定条件。"],active:["检测到扰动","可能存在运动。信号强弱也受环境变化影响。"],calibrating:["静态校准","请尽量静止约 12 秒。环境波动时会延长校准。"],offline:["暂无信号","等待有效 CSI，已停止运动推断。"]};
+let current=null, last=0, series=[], frozen=null, socket;
+const fmt=x=>x==null?"—":x.toFixed(3);
+function show(r){
+ current=r;
+ const [title,desc]=info[r.state];
+ el("state").textContent=title;
+ el("state").style.color=r.state==="active"?"#ff4343":"#eaf4ff";
+ el("caption").textContent=desc;
+ el("health").textContent=r.ready+" / "+r.links.length+" 路已就绪";
+ el("count").textContent=r.count;
+ el("durationLabel").textContent=r.duration!=null?"本次持续":r.last?.end==="lost"?"上次中断":"上次持续";
+ const d=r.duration??r.last?.duration;
+ el("duration").textContent=d==null?"—":d.toFixed(1)+" s";
+ const paired=r.bridge==="connected"||r.bridge==="accepted";
+ el("bridge").textContent=paired?("Aion　"+(r.red?"红色提示":"原色")+"　·　已亮红 "+r.red_count+" 次"):
+   ({off:"粒子球联动关闭",presenting:"演示中 · 暂停联动",checking:"连接中",unavailable:"未连接",no_viewer:"等待粒子球"})[r.bridge];
+ el("bridge").style.color=paired&&r.red?"#ff5858":"";
+ el("stamp").textContent=new Date(r.utc).toLocaleTimeString();
+ el("links").innerHTML=r.links.map((l,i)=>{
+  const color=palette[i],ready=l.level!=null;
+  return '<div><div class="row"><b style="color:'+color+'">N'+Number(l.node.slice(-2))+'　'+statusNames[l.state]+'</b><small>变化量 '+fmt(l.variation)+'　基线 '+fmt(l.baseline)+'</small></div><div class="track"><i style="background:'+color+';width:'+100*(ready?l.level:l.progress||0)+'%"></i></div></div>';
+ }).join("");
+}
+function connect(){
+ socket=new WebSocket("ws://"+location.host+"/ws");
+ socket.onmessage=e=>{
+  last=performance.now();
+  const r=JSON.parse(e.data);show(r);
+  series.push({t:last,v:r.links.map(l=>l.level),active:r.state==="active"});
+  while(series.length&&series[0].t<last-30000)series.shift();
+ };
+ socket.onclose=()=>{last=0;disconnect();setTimeout(connect,1200)};
+}
+function disconnect(){
+ current=null;el("state").textContent="信号中断";el("caption").textContent="等待重新连接";
+ for(const id of ["health","bridge","links","stamp","duration","count"])el(id).textContent="";
+}
+el("hold").onclick=()=>{frozen=frozen?null:{t:performance.now(),data:series.slice()};el("hold").textContent=frozen?"恢复滚动":"冻结曲线"};
+function surface(id){
+ const canvas=el(id),ctx=canvas.getContext("2d"),w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,devicePixelRatio);
+ if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+ }
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);return [ctx,w,h];
+}
+function chart(now){
+ const [c,w,h]=surface("chart"),origin=frozen?.t??now,data=frozen?.data??series;
+ c.lineWidth=1;c.strokeStyle="#183043";c.beginPath();
+ for(let i=0;i<=6;i++){c.moveTo(w*i/6,0);c.lineTo(w*i/6,h)}
+ for(let i=0;i<=2;i++){c.moveTo(0,h*i/2);c.lineTo(w,h*i/2)}c.stroke();
+ const x=t=>w*(1-(origin-t)/30000);
+ c.fillStyle="#ff25252b";
+ for(const a of data)if(a.active)c.fillRect(x(a.t),0,w/280,h);
+ for(let k=0;k<4;k++){
+  c.strokeStyle=palette[k];c.lineWidth=1.8;c.beginPath();let prev=-Infinity;
+  for(const a of data){
+   if(a.v[k]==null){prev=-Infinity;continue}
+   const y=h-4-a.v[k]*(h-8);if(a.t-prev>400)c.moveTo(x(a.t),y);else c.lineTo(x(a.t),y);prev=a.t;
+  }c.stroke();
+ }
+}
+
+let energy=0,previous=0,chartTime=0;
+const bands=new Float32Array(51);
+function draw(now){
+ const dt=Math.min(.12,(now-previous)/1000);previous=now;
+ if(current&&now-last>1000)disconnect();
+ const [c,w,h]=surface("orb"),R=Math.min(w,h)*.323;
+ const target=current?.level??0;
+ energy+=(target-energy)*(1-Math.exp(-dt/(target>energy?.16:.6)));
+ const links=current?.links||[];
+ c.translate(w/2,h/2);
+ const live=current?.ready>0, red=current?.state==="active";
+ const glow=c.createRadialGradient(0,0,R*.45,0,0,R*1.55);
+ glow.addColorStop(0,red?"#e9000026":"#0d1b2922");glow.addColorStop(.5,red?"#ff101048":live?"#87acc320":"#24364a18");glow.addColorStop(1,"#06122300");
+ c.fillStyle=glow;c.fillRect(-w/2,-h/2,w,h);
+ for(let i=0;i<51;i++){
+  let v=0;
+  for(const l of links)if(l.spread&&l.level!=null){
+    v=Math.max(v,l.level*Math.min(1,Math.max(0,(l.spread[i]-l.baseline)/(l.baseline+.015))));
+  }
+  bands[i]+=(v-bands[i])*(1-Math.exp(-dt/.23));
+ }
+ const pitch=.36,cp=Math.cos(pitch),sp=Math.sin(pitch);
+ c.globalCompositeOperation="lighter";
+ for(let i=0;i<51;i++){
+  const phi=(i+.5)*Math.PI/51,sy=Math.cos(phi),ring=Math.sin(phi),n=Math.ceil(146*ring);
+  const k=bands[i],r=R*(1+.19*energy+.21*k);
+  c.fillStyle=red?(k>.38?"#ff4242":"#ff1616"):live?"#a8bed1":"#62798a";
+  for(let j=0;j<n;j++){
+   const a=(j+.5*(i%2))*2*Math.PI/n+now*.000095;
+   const radius=r+R*.018*Math.sin(4*a+3*phi);
+   const x=ring*Math.sin(a),z=ring*Math.cos(a),depth=z*cp+sy*sp;
+   const y=sy*cp-z*sp,scale=1/(1-.115*depth);
+   const size=(1.15+.65*depth+.8*k)*Math.max(.85,R/124);
+   c.globalAlpha=Math.min(1,.28+.22*depth+.38*(1-Math.abs(depth))+.4*k);
+   c.fillRect(x*radius*scale,y*radius*scale,size,size);
+  }
+ }
+ c.globalAlpha=1;c.globalCompositeOperation="source-over";
+ if(now-chartTime>90){chart(now);chartTime=now}
+ requestAnimationFrame(draw);
+}
+connect();requestAnimationFrame(draw);
+</script>
+</html>

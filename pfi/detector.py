@@ -33,6 +33,7 @@ class Detector:
         self.training = deque(maxlen=4096)
         self.last = self.since = self.pending = None
         self.center = self.scale = None
+        self.spread = None
         self.unstable = False
         self.active = False
 
@@ -68,10 +69,12 @@ class Detector:
             self.window.popleft()
 
         variation = score = event = None
+        self.spread = None
         if len(self.window) >= 5 and now - self.window[0][0] >= .55:
             # Trim isolated packet spikes before pooling across carriers.
             lo, hi = np.percentile([v for _, v in self.window], [20, 80], axis=0)
-            variation = float(np.median(hi - lo))
+            self.spread = hi - lo
+            variation = float(np.median(self.spread))
             if self.center is None:
                 event = self.calibrate(now, variation)
             else:

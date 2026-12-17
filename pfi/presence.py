@@ -16,7 +16,54 @@ def presence_home():
     return Path.home() / ".aion-presence"
 
 
-def notify(home: Path, trigger=False):
+class MotionLight:
+    """Temporarily own only the base colour, never the accent or a manual edit."""
+    red = {"hex": "#ff2020", "name": "PFI Motion Red"}
+
+    def __init__(self, recovery=None):
+        self.recovery = recovery
+        self.original = None
+        self.overridden = False
+        self.showing = False
+        self.transitions = 0
+
+    def sync(self, state, request, active):
+        current = state["appearance"]["base"]
+        if not active:
+            self.overridden = False
+        if self.original is None and current == self.red and self.recovery and self.recovery.is_file():
+            self.original = json.loads(self.recovery.read_text(encoding="utf8"))
+        if self.original is not None and current not in (self.red, self.original):
+            self.original = None
+            self.overridden = active
+        if self.showing and current != self.red:
+            self.overridden = active
+            self.original = None
+        self.showing = current == self.red
+        want_red = active and not self.overridden and state["hub"]["viewers"] and not state.get("presentation")
+        if want_red and current != self.red:
+            if self.recovery:
+                self.recovery.parent.mkdir(parents=True, exist_ok=True)
+                self.recovery.write_text(json.dumps(current), encoding="utf8")
+            self.original = current
+            target = self.red
+        elif not want_red and current == self.red and self.original:
+            target = self.original
+        else:
+            if not want_red and current != self.red:
+                self.original = None
+            return
+        result = request("/api/command", {"type": "appearance", "base": target})
+        if result["appearance"]["base"] != target:
+            raise ValueError("Appearance not acknowledged")
+        self.showing = target == self.red
+        if self.showing:
+            self.transitions += 1
+        else:
+            self.original = None
+
+
+def notify(home: Path, trigger=False, *, light=None, active=False):
     """Return a public status only. Never forward a token, URL or hub snapshot."""
     try:
         descriptor = json.loads((home / "hub.json").read_text(encoding="utf8"))
@@ -41,6 +88,8 @@ def notify(home: Path, trigger=False):
             state = request("/api/state")
             if state["hub"]["id"] != descriptor["hub"]:
                 return "unavailable"
+            if light is not None:
+                light.sync(state, request, active)
             if not state["hub"]["viewers"]:
                 return "no_viewer"
             if state.get("presentation"):

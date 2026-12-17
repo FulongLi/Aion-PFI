@@ -4,6 +4,10 @@
 
 Open-source experiments in physical-field sensing for digital intelligence. Our first experiment uses ESP32-S3 Wi-Fi channel-state information (CSI) to visualise changes in the wireless environment.
 
+## Live CSI motion and red particle alerts
+
+Run `python -m pfi.motion --nodes <private-root> --presence` with paired CSI nodes and an open Aion Presence companion. A disturbance on any ready link turns the sphere red. See the [setup, recovery and two-node hardware observations](docs/motion.md).
+
 ## V0.3.5 · Two-node Wi-Fi FTM bench experiment
 
 See [firmware roles, recovery and ranging observations](docs/ftm-035.md). This mode temporarily replaces the CSI application on two ESP32-S3 boards. The measured SDK distance estimates are uncalibrated.
